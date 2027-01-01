@@ -1,0 +1,36 @@
+name: Build IPA
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build unsigned app
+        run: |
+          xcodebuild -project XiaoQiKeyboard.xcodeproj -scheme XiaoQiApp -configuration Release -sdk iphoneos -derivedDataPath DerivedData CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Package IPA
+        run: |
+          APP=$(find DerivedData -name "XiaoQiApp.app" -type d | head -1)
+          echo "APP=$APP"
+          test -n "$APP"
+          test -d "$APP/PlugIns/XiaoQiKeyboard.appex"
+          mkdir -p Payload dist
+          cp -R "$APP" Payload/
+          zip -qry dist/XiaoQiKeyboard-unsigned.ipa Payload
+          ls -lh dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XiaoQiKeyboard-unsigned-ipa
+          path: dist/XiaoQiKeyboard-unsigned.ipa
+      - name: Commit IPA back
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add dist/XiaoQiKeyboard-unsigned.ipa
+          git commit -m "Build unsigned IPA (run ${{ github.run_number }})" || echo "nothing to commit"
+          git push
