@@ -1,0 +1,35 @@
+name: Build IPA
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build unsigned app
+        run: |
+          xcodebuild -project XiaoqiKeyboard.xcodeproj -scheme XiaoqiKeyboard -configuration Release -sdk iphoneos -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+      - name: Package IPA
+        run: |
+          APP=$(find build -name '*.app' | head -1)
+          echo "APP=$APP"
+          mkdir -p Payload dist
+          cp -R "$APP" Payload/
+          zip -r dist/XiaoqiKeyboard.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: XiaoqiKeyboard-ipa
+          path: dist/XiaoqiKeyboard.ipa
+      - name: Commit IPA back
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          mkdir -p ipa
+          cp dist/XiaoqiKeyboard.ipa ipa/XiaoqiKeyboard.ipa
+          git add ipa/XiaoqiKeyboard.ipa
+          git commit -m 'build: ipa' || echo 'no change'
+          git push
